@@ -1,0 +1,44 @@
+services:
+  mongo:
+    image: mongo:8
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mongosh",
+          "--quiet",
+          "--eval",
+          "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }) }",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+  api:
+    build: .
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: mongodb://mongo:27017/miskclinics?replicaSet=rs0
+      JWT_SECRET: ${JWT_SECRET}
+      PORT: "4000"
+      HOST: "0.0.0.0"
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      SITE_ORIGIN: ${SITE_ORIGIN}
+      BO_ORIGIN: ${BO_ORIGIN}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
+      RUN_SEED: ${RUN_SEED}
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+volumes:
+  mongo_data:
+  uploads:
